@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Minimalismo</title>
+<meta name="claude:search" content="Catalogo personale per iPhone per contare e schedare gli oggetti posseduti: vestiti, oggetti e libri. Ogni elemento ha una scheda con foto, stato (posseduto, venduto, donato, buttato) e un contatore dei giorni di utilizzo. La vista Statistiche mostra il totale anno per anno, i più usati e i non usati, le spese e i risparmi; c'è anche una pagina Info. Tema scuro, funziona come app web installabile (PWA) con import ed export dei dati.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Minimalismo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141414;--s1:#1c1c1c;--s2:#242424;--line:#2e2e2e;--tx:#efefef;--tx2:#9c9c9c;--acc:#e8b86d;
+--c-vestito:#338ced;--c-oggetto:#e76624;--c-libro:#00a888;--good:#0aac23;--bad:#eb6263;
+--sans:'DM Sans',system-ui,-apple-system,sans-serif;--mono:'DM Mono',ui-monospace,monospace;--serif:'Playfair Display',Georgia,serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 var(--sans)}
+body{padding:env(safe-area-inset-top) 0 0}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:560px;margin:0 auto;padding:14px 14px calc(92px + env(safe-area-inset-bottom))}
+header h1{font:600 26px/1.1 var(--serif);margin:6px 0 2px}
+header p{margin:0;color:var(--tx2);font-size:13px}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--s1);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--tx2);cursor:pointer;white-space:nowrap}
+.chip b{font-family:var(--mono);font-weight:500;margin-left:5px;color:var(--tx)}
+.chip.on{background:var(--tx);color:#141414;border-color:var(--tx)}
+.chip.on b{color:#141414}
+.chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+input[type=search],input[type=text],input[type=number],input[type=date],select,textarea{width:100%;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.list{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 6px;width:100%}
+.imain{flex:1;min-width:0;display:flex;gap:12px;align-items:center;background:none;border:0;padding:4px;text-align:left;cursor:pointer;border-radius:10px}
+.imain:active{background:var(--s2)}
+.use{flex:none;min-width:48px;height:40px;border-radius:10px;border:1px solid var(--acc);background:none;color:var(--acc);font:500 13px var(--mono);cursor:pointer}
+.use.done{border-color:var(--line);color:var(--good);cursor:default}
+.th{flex:none;width:46px;height:46px;border-radius:10px;background:var(--s2) center/cover;display:grid;place-items:center;font:600 18px var(--serif);color:var(--tx)}
+.item .t{flex:1;min-width:0}
+.item .n{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .m{font-size:12px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;font-size:11px;border-radius:6px;padding:3px 7px;background:var(--s2);color:var(--tx2)}
+.badge.out{color:var(--acc)}
+.badge.cand{color:#141414;background:var(--acc)}
+.empty{color:var(--tx2);text-align:center;padding:36px 8px}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(20,20,20,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;}
+nav button{background:none;border:0;padding:12px 4px 10px;color:var(--tx2);font-size:12px;cursor:pointer}
+nav button.on{color:var(--acc)}
+nav svg{display:block;margin:0 auto 3px;width:22px;height:22px}
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(74px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;border:0;background:var(--acc);color:#141414;font-size:30px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.5);z-index:6;cursor:pointer}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.hero{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.hero .big{font:500 52px/1 var(--mono)}
+.hero .d{font:500 15px var(--mono)}
+.lab{font-size:12px;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em}
+.down{color:var(--good)}.up{color:var(--bad)}.flat{color:var(--tx2)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--tx2);margin:6px 0 2px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+#chart{width:100%;height:auto;display:block;margin-top:6px}
+#readout{min-height:38px;margin-top:6px;font-size:13px;color:var(--tx2)}
+#readout b{color:var(--tx);font-family:var(--mono);font-weight:500}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px}
+th{font:500 11px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--tx2);text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{color:var(--acc)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none}
+.sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;max-height:94%;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.panel h2{font:600 20px var(--serif);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.x{background:var(--s2);border:0;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer}
+label{display:block;font-size:12px;color:var(--tx2);margin:10px 0 4px}
+.photo{display:flex;gap:10px;align-items:center}
+.photo .pv{width:84px;height:84px;border-radius:12px;background:var(--s2) center/cover;flex:none;display:grid;place-items:center;color:var(--tx2);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--s1);border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn.pri{background:var(--acc);color:#141414;border-color:var(--acc);font-weight:700}
+.btn.dng{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btns .btn{flex:1;min-width:30%}
+.tog{display:flex;align-items:center;gap:10px;margin-top:12px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+textarea.mono{font:12px/1.4 var(--mono);height:120px}
+.note{font-size:12px;color:var(--tx2);margin:6px 0 0}
+.warn{border-color:var(--acc)}
+.stars button{background:none;border:0;font-size:24px;color:var(--line);cursor:pointer;padding:0 2px}
+.stars button.on{color:var(--acc)}
+.top{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.trow{display:grid;grid-template-columns:1fr auto;gap:3px 10px;background:none;border:0;padding:7px 0;text-align:left;cursor:pointer;width:100%}
+.trow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.trow .ct{font:500 14px var(--mono);text-align:right}
+.trow .bar{grid-column:1/3;height:5px;border-radius:3px;background:var(--s2);overflow:hidden}
+.trow .bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.usebox{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.usebox .cnt{font:500 15px var(--mono);margin-top:2px}
+.usebox .btn{margin-top:10px;width:100%}
+.info h3{font:600 17px var(--serif);margin:0 0 6px}
+.info p,.info li{color:var(--tx2);font-size:14px;margin:6px 0}
+.info b{color:var(--tx);font-weight:500}
+.info ul,.info ol{padding-left:20px;margin:6px 0}
+.hide{display:none!important}
+</style>
+<div id="app">
+  <header><h1>Minimalismo</h1><p id="sub"></p></header>
+  <section id="v-list">
+    <input type="search" id="q" placeholder="Cerca per nome, marca, categoria…" autocomplete="off">
+    <div class="seg" id="f-tipo"></div>
+    <div class="row2">
+      <select id="f-stato"><option value="posseduto">Posseduti</option><option value="usciti">Usciti (venduti, donati…)</option><option value="tutti">Tutti</option></select>
+      <select id="f-cat"></select>
+    </div>
+    <div class="seg" id="f-extra"></div>
+    <div class="list" id="list"></div>
+  </section>
+  <section id="v-tot" class="hide">
+    <div class="seg" id="t-tipo"></div>
+    <div class="card"><div class="lab" id="hero-lab">Oggi possiedi</div>
+      <div class="hero"><span class="big" id="hero-n">0</span><span class="d" id="hero-d"></span></div>
+      <div class="note" id="hero-note"></div></div>
+    <div class="card"><div class="lab" id="u-tot-h">Più usati in totale</div><div id="u-tot"></div></div>
+    <div class="card"><div class="lab" id="u-year-h">Più usati quest'anno</div><div id="u-year"></div></div>
+    <div class="card"><div class="lab" id="u-none-h">Non usati quest'anno</div><div id="u-none"></div></div>
+    <div class="card"><div class="lab">Posseduti a fine anno</div>
+      <div class="legend" id="legend"></div>
+      <svg id="chart" viewBox="0 0 520 250" role="img" aria-label="Totale oggetti posseduti a fine anno"></svg>
+      <div id="readout">Tocca una barra per il dettaglio.</div></div>
+    <div class="card"><div class="lab">Anno per anno · quanto possiedi</div>
+      <table><thead><tr><th>Anno</th><th>Totale</th><th>Entrati</th><th>Usciti</th><th>Saldo</th></tr></thead><tbody id="tbody"></tbody></table>
+      <p class="note">Totale = elementi posseduti al 31/12. Entrati = per anno di acquisto. Usciti = venduti, donati o buttati nell'anno.</p></div>
+    <div class="card"><div class="lab">Anno per anno · spese e risparmi</div>
+      <p id="sp-hero" style="margin:8px 0 6px;font-size:14px"></p>
+      <table><thead><tr><th>Anno</th><th>Spese</th><th>Incassi</th><th>Netto</th><th>Risp.</th></tr></thead><tbody id="sp-body"></tbody></table>
+      <p class="note">Valori in €. Spese = costo degli acquisti dell'anno. Incassi = ricavi delle vendite dell'anno. Netto = spese − incassi. Risp. = spese dell'anno prima − spese di quest'anno (verde se hai speso meno). L'anno in corso (*) è parziale. Contano solo i costi e i ricavi scritti nelle schede.</p></div>
+  </section>
+  <section id="v-info" class="hide info">
+    <div class="card"><h3>Perché esiste</h3>
+      <p>L'obiettivo è <b>possedere meno, e meglio</b>. L'app non decide cosa buttare: ti mette davanti i numeri, così scegli sapendo cosa hai e cosa usi davvero, non a sensazione.</p>
+      <p>Si regge su tre misure: quanto possiedi a fine anno, quanto entra e quanto esce, e cosa usi.</p></div>
+    <div class="card"><h3>Come si usa ogni giorno</h3><ol>
+      <li><b>Aggiungi</b> ogni cosa che entra col tasto +. Quando compri qualcosa registrala subito, con costo e data.</li>
+      <li><b>Segna l'uso</b>: tocca +1 nell'elenco oppure “Usato oggi” nella scheda. Vale una volta al giorno e conta un giorno di utilizzo, non quante volte l'hai usato in quella giornata. Per i libri è “Letto oggi”. Se sbagli, annulla dalla scheda.</li>
+      <li><b>Quando esce</b>: non eliminare la scheda. Cambia lo stato in venduto, donato o buttato, con la data. Così resta nello storico e conta tra gli usciti. Elimina solo gli errori di inserimento.</li></ol></div>
+    <div class="card"><h3>Come leggere le Statistiche</h3><ul>
+      <li><b>Totale</b>: elementi posseduti al 31/12 di ogni anno. L'anno in corso (*) è aggiornato a oggi.</li>
+      <li><b>Entrati, usciti, saldo</b>: il saldo è il totale meno quello dell'anno prima. Verde = hai ridotto, rosso = hai accumulato.</li>
+      <li><b>Più usati</b>: le classifiche per giorni di utilizzo, in totale e nell'anno in corso.</li>
+      <li><b>Non usati nell'anno</b>: ciò che possiedi e non hai mai segnato come usato. Sono i candidati naturali da dismettere.</li>
+      <li><b>Spese e risparmi</b>: spese = costo degli acquisti dell'anno; incassi = ricavi delle vendite; netto = spese − incassi; risparmio = spese dell'anno prima − spese di quest'anno.</li>
+      <li>Il filtro Vestiti / Oggetti / Libri vale per tutte queste viste.</li></ul></div>
+    <div class="card"><h3>La revisione di fine anno</h3><ol>
+      <li>Apri Statistiche e guarda “Non usati”.</li>
+      <li>Per ognuno chiediti se lo userai davvero. Se no, apri la scheda e attiva “Da lasciar andare”.</li>
+      <li>Nell'elenco filtra “Da lasciar andare” e decidi: vendi, dona o butta. Cambia lo stato man mano.</li>
+      <li>A gennaio guarda il saldo: l'obiettivo è che sia negativo o a zero.</li></ol>
+      <p>Una cosa usata poco può comunque contare (la giacca da neve, un documento, un ricordo di famiglia). I numeri aiutano, la scelta resta tua.</p></div>
+    <div class="card"><h3>Una regola che aiuta</h3>
+      <p><b>Uno entra, uno esce.</b> Prima di comprare chiediti cosa lascerai andare al suo posto. Il saldo annuale ti dice se ci stai riuscendo.</p></div>
+    <div class="card"><h3>Dati e limiti</h3><ul>
+      <li>I dati stanno solo in questo browser. Ogni tanto fai una copia da <b>Dati</b> (esporta JSON o CSV): include anche gli utilizzi.</li>
+      <li>Il conteggio degli usi parte dal giorno in cui inizi a segnarli. Nei primi mesi “non usati” non è ancora affidabile.</li>
+      <li>Le foto vengono compresse per non appesantire l'archivio.</li></ul></div>
+  </section>
+  <section id="v-dati" class="hide">
+    <div class="card" id="bk-card"><div class="lab">Backup</div>
+      <p id="bk-msg" style="margin:6px 0 0"></p>
+      <p class="note" id="bk-persist"></p>
+      <p class="note">I dati stanno solo in questo telefono e possono andare persi (app cancellata, telefono cambiato o perso). Salva ogni tanto un file di backup e tienilo fuori dal telefono (File, iCloud, NAS).</p></div>
+    <div class="card"><div class="lab">Esporta</div>
+      <div class="btns"><button class="btn pri" id="ex-file">Salva file backup</button><button class="btn" id="ex-share">Condividi…</button></div>
+      <div class="btns" style="margin-top:8px"><button class="btn" id="ex-json">Copia JSON</button><button class="btn" id="ex-csv">Copia CSV</button></div>
+      <p class="note">“Salva file” scarica un .json (su iPhone finisce in File › Download) e “Condividi” apre il foglio di condivisione, da cui puoi salvare in File, iCloud o sul NAS. Nel viewer di Claude i download sono bloccati: lì usa “Copia JSON”.</p>
+      <textarea class="mono" id="ex-box" readonly placeholder="Qui compare il testo esportato. Se il pulsante non copia, selezionalo e copialo a mano." style="margin-top:10px"></textarea></div>
+    <div class="card"><div class="lab">Importa</div>
+      <p class="note" style="margin-top:6px">JSON esportato da qui, oppure CSV con le stesse colonne. Gli elementi con lo stesso id vengono aggiornati, gli altri aggiunti.</p>
+      <input type="file" id="im-file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" style="margin-top:10px">
+      <textarea class="mono" id="im-box" placeholder="…oppure incolla qui JSON o CSV" style="margin-top:10px"></textarea>
+      <div class="btns"><button class="btn pri" id="im-go">Importa</button></div>
+      <p class="note" id="im-msg"></p></div>
+    <div class="card" id="reset-card"><div class="lab">Dati iniziali</div>
+      <p class="note" style="margin-top:6px">Ripristina l'archivio con i dati del file Excel (cancella le modifiche fatte qui, compresi gli utilizzi registrati).</p>
+      <div class="btns"><button class="btn dng" id="reset">Ripristina dati Excel</button></div></div>
+  </section>
+</div>
+<button class="fab" id="fab" aria-label="Aggiungi">+</button>
+<nav><div>
+  <button data-v="list" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Elenco</button>
+  <button data-v="tot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Statistiche</button>
+  <button data-v="dati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>Dati</button>
+  <button data-v="info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>Info</button>
+</div></nav>
+
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+
+<script>
+const SEED=[];
+const TIPI=['Vestito','Oggetto','Libro'], PLUR={Vestito:'Vestiti',Oggetto:'Oggetti',Libro:'Libri'};
+const COL={Vestito:'var(--c-vestito)',Oggetto:'var(--c-oggetto)',Libro:'var(--c-libro)'};
+const STATI=['posseduto','venduto','donato','buttato'];
+const IMPS=['','Essential','Principale','Necessario','Secondario'];
+const COLS=['id','tipo','nome','categoria','marca','importanza','stato','annoAcq','dataAcq','annoUscita','dataUscita','costo','ricavo','note','candidato','editore','formato','letto','voto','annoLettura','usi'];
+const NOW=new Date(), YEAR=NOW.getFullYear();
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+
+/* ---------- storage: IndexedDB con ripiego su localStorage ---------- */
+let S={items:[],meta:{lastBackup:null}}, mem=false;
+function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('minimalismo',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function load(){
+  try{const db=await getDB();const v=await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});if(v)return v}catch(e){}
+  try{const v=localStorage.getItem('minimalismo');if(v)return JSON.parse(v)}catch(e){}
+  return null;
+}
+let dbP=null;const getDB=()=>dbP||(dbP=idb());
+async function persistNow(){
+  try{const db=await getDB();await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(S,'state');t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});return}catch(e){}
+  try{localStorage.setItem('minimalismo',JSON.stringify(S))}catch(e){mem=true;render()}
+}
+function save(){persistNow()}
+
+/* ---------- stato UI ---------- */
+const U={view:'list',tipo:'tutti',stato:'posseduto',cat:'',q:'',cand:false,ttipo:'tutti',sel:null};
+const owned=(it,y)=>it.annoAcq&&it.annoAcq<=y&&(!it.annoUscita||it.annoUscita>y);
+const isOwnedNow=it=>it.stato==='posseduto';
+const byTipo=(t)=>S.items.filter(i=>t==='tutti'||i.tipo===t);
+const minYear=()=>Math.min(YEAR,...S.items.map(i=>i.annoAcq||YEAR));
+
+/* ---------- utilizzi (un giorno = una registrazione) ---------- */
+const usi=i=>i.usi||[];
+const usiY=(i,y)=>usi(i).filter(d=>d.startsWith(y+'-')).length;
+const UW=t=>t==='Libro'?{btn:'Letto oggi',done:'Letto oggi ✓',unit:'giorni di lettura'}:{btn:'Usato oggi',done:'Usato oggi ✓',unit:'giorni di utilizzo'};
+const fmtD=d=>d.split('-').reverse().join('/');
+function addUse(it){const d=today();it.usi=usi(it);if(!it.usi.includes(d)){it.usi.push(d);it.usi.sort();if(!S.meta.usageSince)S.meta.usageSince=d}}
+function toggleUse(id){const it=S.items.find(i=>i.id===id);if(!it||it.stato!=='posseduto')return;addUse(it);save();render()}
+function sheetUse(on){
+  const it=cur&&cur.id&&S.items.find(i=>i.id===cur.id);if(!it)return;
+  if(on)addUse(it);else{const d=today();it.usi=usi(it).filter(x=>x!==d)}
+  cur.usi=[...usi(it)];save();renderUseBox();render();
+}
+function renderUseBox(){
+  const b=$('#usebox');if(!b||!cur)return;
+  if(!cur.id){b.innerHTML='<span class="note">Salva la scheda: poi potrai segnare gli utilizzi.</span>';return}
+  const u=usi(cur),w=UW(cur.tipo),done=u.includes(today()),own=cur.stato==='posseduto';
+  b.innerHTML=`<div class="lab">${w.unit}</div><div class="cnt">${u.length} in totale · ${usiY(cur,YEAR)} nel ${YEAR}</div><div class="note">Ultimo: ${u.length?fmtD(u[u.length-1]):'mai'}</div>`
+    +(own?(done?`<button class="btn" disabled style="color:var(--good)">${w.done}</button><button class="btn" id="u-undo">Annulla il segno di oggi</button>`:`<button class="btn pri" id="u-today">${w.btn}</button>`):'');
+}
+function renderUsage(){
+  const t=U.ttipo, all=byTipo(t), own=all.filter(isOwnedNow);
+  const srt=(a,b,f)=>f(b)-f(a)||a.nome.localeCompare(b.nome,'it');
+  const rows=(arr,f)=>{const max=f(arr[0])||1;return '<div class="top">'+arr.map(i=>`<button class="trow" data-open="${i.id}"><span class="nm">${esc(i.nome)}${i.stato!=='posseduto'?` <span style="color:var(--tx2)">(${i.stato})</span>`:''}</span><span class="ct">${f(i)}</span><span class="bar"><i style="width:${Math.max(4,f(i)/max*100)}%"></i></span></button>`).join('')+'</div>'};
+  const empty='<p class="note">Ancora nessun utilizzo registrato. Tocca +1 nell\'elenco oppure “Usato oggi” nella scheda.</p>';
+  const ft=i=>usi(i).length, fy=i=>usiY(i,YEAR);
+  const top=all.filter(i=>ft(i)>0).sort((a,b)=>srt(a,b,ft)).slice(0,5);
+  const topY=all.filter(i=>fy(i)>0).sort((a,b)=>srt(a,b,fy)).slice(0,5);
+  $('#u-year-h').textContent=`Più usati nel ${YEAR}`;
+  $('#u-tot').innerHTML=top.length?rows(top,ft):empty;
+  $('#u-year').innerHTML=topY.length?rows(topY,fy):empty;
+  const none=own.filter(i=>!fy(i)).sort((a,b)=>(a.annoAcq||9999)-(b.annoAcq||9999)||a.nome.localeCompare(b.nome,'it'));
+  $('#u-none-h').textContent=`Non usati nel ${YEAR}`;
+  const since=S.meta.usageSince?`Conteggio attivo dal ${fmtD(S.meta.usageSince)}.`:'Nessun utilizzo registrato finora: per questo compare tutto.';
+  $('#u-none').innerHTML=`<div class="cnt" style="font:500 15px var(--mono);margin-top:4px">${none.length} su ${own.length} posseduti</div><p class="note">${since}</p>`
+    +'<div class="top">'+none.slice(0,8).map(i=>`<button class="trow" data-open="${i.id}"><span class="nm">${esc(i.nome)}</span><span class="ct" style="color:var(--tx2)">dal ${i.annoAcq||'?'}</span></button>`).join('')+'</div>'
+    +(none.length>8?`<p class="note">…e altri ${none.length-8}. Filtra l'elenco per vederli tutti.</p>`:'');
+}
+
+/* ---------- spese e risparmi ---------- */
+const eur=n=>Math.round(n).toLocaleString('it-IT');
+const sumK=(a,k)=>a.reduce((s,i)=>s+(+i[k]||0),0);
+function spStats(y,t){const it=byTipo(t);const sp=sumK(it.filter(i=>i.annoAcq===y),'costo'),inc=sumK(it.filter(i=>i.annoUscita===y),'ricavo');return{y,sp,inc,net:sp-inc}}
+function renderSpese(){
+  const t=U.ttipo, rows=[];for(let y=YEAR;y>=Math.max(minYear(),YEAR-11);y--)rows.push(spStats(y,t));
+  const c=rows[0], p=spStats(YEAR-1,t), r=p.sp-c.sp;
+  $('#sp-hero').innerHTML=`Nel ${YEAR}: spesi <b style="font-family:var(--mono)">€ ${eur(c.sp)}</b>, incassati <b style="font-family:var(--mono)">€ ${eur(c.inc)}</b>, netto <b style="font-family:var(--mono)">€ ${eur(c.net)}</b>. Anno scorso: spesi € ${eur(p.sp)}${r?` · finora <span class="${r>0?'down':'up'}">€ ${eur(Math.abs(r))} ${r>0?'in meno':'in più'}</span>`:''}.`;
+  $('#sp-body').innerHTML=rows.map(s=>{const first=s.y<=minYear(),rs=first?null:spStats(s.y-1,t).sp-s.sp;
+    return `<tr class="${s.y===YEAR?'cur':''}"><td>${s.y}${s.y===YEAR?'*':''}</td><td>${s.sp?eur(s.sp):'·'}</td><td>${s.inc?eur(s.inc):'·'}</td><td>${s.sp||s.inc?(s.net<0?'−':'')+eur(Math.abs(s.net)):'·'}</td><td class="${rs>0?'down':rs<0?'up':'flat'}">${rs==null||!rs?'·':(rs>0?'+':'−')+eur(Math.abs(rs))}</td></tr>`}).join('');
+}
+
+/* ---------- elenco ---------- */
+function chip(label,n,on,attr,color){return `<button class="chip${on?' on':''}" ${attr}>${color?`<span class="dot" style="background:${color}"></span>`:''}${label}${n!=null?`<b>${n}</b>`:''}</button>`}
+function renderList(){
+  const base=S.items.filter(i=>U.stato==='tutti'||(U.stato==='posseduto'?i.stato==='posseduto':i.stato!=='posseduto'));
+  $('#f-tipo').innerHTML=chip('Tutti',base.length,U.tipo==='tutti','data-t="tutti"')+TIPI.map(t=>chip(PLUR[t],base.filter(i=>i.tipo===t).length,U.tipo===t,`data-t="${t}"`,COL[t])).join('');
+  const cats=[...new Set(base.filter(i=>U.tipo==='tutti'||i.tipo===U.tipo).map(i=>i.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it'));
+  if(U.cat&&!cats.includes(U.cat))U.cat='';
+  $('#f-cat').innerHTML='<option value="">Tutte le categorie</option>'+cats.map(c=>`<option${c===U.cat?' selected':''}>${esc(c)}</option>`).join('');
+  const nc=S.items.filter(i=>i.candidato&&i.stato==='posseduto').length;
+  $('#f-extra').innerHTML=chip('Da lasciar andare',nc,U.cand,'data-cand="1"');
+  const q=U.q.trim().toLowerCase();
+  const rows=base.filter(i=>(U.tipo==='tutti'||i.tipo===U.tipo)&&(!U.cat||i.categoria===U.cat)&&(!U.cand||i.candidato)&&(!q||[i.nome,i.marca,i.categoria,i.editore].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>(b.candidato-a.candidato)||a.nome.localeCompare(b.nome,'it'));
+  $('#list').innerHTML=rows.length?rows.slice(0,300).map(i=>{
+    const th=i.foto?`style="background-image:url(${i.foto})"`:`style="color:${COL[i.tipo]}"`;
+    const out=i.stato!=='posseduto';
+    const nu=usi(i).length, done=usi(i).includes(today());
+    return `<div class="item"><button class="imain" data-id="${i.id}"><div class="th" ${th}>${i.foto?'':esc(i.nome.charAt(0).toUpperCase())}</div>
+      <div class="t"><div class="n">${esc(i.nome)}</div><div class="m">${esc([i.categoria,i.marca].filter(Boolean).join(' · '))}${i.annoAcq?' · '+i.annoAcq:''}${nu?' · '+nu+(i.tipo==='Libro'?' gg lettura':' usi'):''}</div></div>
+      ${i.candidato&&!out?'<span class="badge cand">da lasciare</span>':''}${out?`<span class="badge out">${i.stato}${i.annoUscita?' '+i.annoUscita:''}</span>`:''}</button>${out?'':`<button class="use${done?' done':''}" data-use="${i.id}"${done?' disabled':''} aria-label="${done?'Già segnato oggi':'Segna come usato oggi'}">${done?'✓':'+1'}</button>`}</div>`}).join('')
+    +(rows.length>300?`<div class="empty">Mostrati i primi 300 di ${rows.length}. Affina la ricerca.</div>`:'')
+    :(S.items.length?'<div class="empty">Nessun elemento con questi filtri.</div>':'<div class="empty">Archivio vuoto.<br>Vai su <b>Dati › Importa</b> per caricare un backup, oppure tocca + per iniziare.</div>');
+  $('#sub').textContent=`${S.items.filter(isOwnedNow).length} posseduti · ${rows.length} mostrati`;
+}
+
+/* ---------- totali ---------- */
+function yearStats(y,t){
+  const it=byTipo(t);
+  const tot=it.filter(i=>owned(i,y)).length, ent=it.filter(i=>i.annoAcq===y).length, usc=it.filter(i=>i.annoUscita===y).length;
+  const by={};TIPI.forEach(k=>by[k]=S.items.filter(i=>i.tipo===k&&owned(i,y)).length);
+  return{y,tot,ent,usc,saldo:tot-(owned2(it,y-1)),by};
+}
+const owned2=(it,y)=>it.filter(i=>owned(i,y)).length;
+function renderTot(){
+  const t=U.ttipo;
+  $('#t-tipo').innerHTML=chip('Tutti',null,t==='tutti','data-tt="tutti"')+TIPI.map(k=>chip(PLUR[k],null,t===k,`data-tt="${k}"`,COL[k])).join('');
+  const now=byTipo(t).filter(isOwnedNow).length, prev=owned2(byTipo(t),YEAR-1), d=now-prev;
+  $('#hero-n').textContent=now;
+  $('#hero-lab').textContent=t==='tutti'?'Oggi possiedi':'Oggi possiedi · '+PLUR[t].toLowerCase();
+  $('#hero-d').className='d '+(d<0?'down':d>0?'up':'flat');
+  $('#hero-d').textContent=(d>0?'+':d<0?'−':'±')+Math.abs(d)+' dal 31/12/'+(YEAR-1);
+  $('#hero-note').textContent=d<0?'Stai riducendo rispetto a fine anno scorso.':d>0?'Rispetto a fine anno scorso ne hai di più.':'Stesso numero di fine anno scorso.';
+  const y0=Math.max(minYear(),YEAR-9), ys=[];for(let y=y0;y<=YEAR;y++)ys.push(y);
+  const st=ys.map(y=>yearStats(y,t)), max=Math.max(10,...st.map(s=>s.tot));
+  const nice=Math.ceil(max/50)*50||50;
+  $('#legend').innerHTML=(t==='tutti'?TIPI:[t]).map(k=>`<span><i style="background:${COL[k]}"></i>${PLUR[k]}</span>`).join('');
+  const W=520,H=250,L=34,R=8,T=14,B=26,pw=W-L-R,ph=H-T-B,bw=Math.min(40,pw/ys.length*.62),gap=pw/ys.length;
+  let g='';
+  for(let v=0;v<=nice;v+=nice/5){const yy=T+ph-v/nice*ph;g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#2e2e2e" stroke-width="1"/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="10" fill="#9c9c9c" font-family="DM Mono,monospace">${Math.round(v)}</text>`}
+  st.forEach((s,i)=>{
+    const x=L+gap*i+(gap-bw)/2; let acc=0;
+    const segs=(t==='tutti'?TIPI:[t]).map(k=>({k,v:t==='tutti'?s.by[k]:s.tot})).filter(z=>z.v>0);
+    segs.forEach((z,j)=>{
+      const h=z.v/nice*ph, y1=T+ph-acc-h, last=j===segs.length-1, hh=Math.max(0,h-(last?0:2));
+      const r=last?4:0;
+      g+=last?`<path d="M${x},${y1+hh}V${y1+r}Q${x},${y1} ${x+r},${y1}H${x+bw-r}Q${x+bw},${y1} ${x+bw},${y1+r}V${y1+hh}Z" fill="${COL[z.k]}"/>`
+             :`<rect x="${x}" y="${y1}" width="${bw}" height="${hh}" fill="${COL[z.k]}"/>`;
+      acc+=h;
+    });
+    g+=`<text x="${x+bw/2}" y="${T+ph-acc-5}" text-anchor="middle" font-size="11" fill="#efefef" font-family="DM Mono,monospace">${s.tot}</text>`;
+    g+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="#9c9c9c" font-family="DM Mono,monospace">${String(s.y).slice(2)==='' ?s.y:"'"+String(s.y).slice(2)}</text>`;
+    g+=`<rect class="hit" data-y="${s.y}" x="${L+gap*i}" y="${T}" width="${gap}" height="${ph+B}" fill="transparent"><title>${s.y}: ${s.tot}</title></rect>`;
+  });
+  $('#chart').innerHTML=g;
+  const rows=[];for(let y=YEAR;y>=Math.max(minYear(),YEAR-11);y--)rows.push(yearStats(y,t));
+  $('#tbody').innerHTML=rows.map(s=>`<tr class="${s.y===YEAR?'cur':''}"><td>${s.y}${s.y===YEAR?'*':''}</td><td>${s.tot}</td><td>${s.ent||'·'}</td><td>${s.usc||'·'}</td><td class="${s.saldo<0?'down':s.saldo>0?'up':'flat'}">${s.saldo>0?'+':s.saldo<0?'−':''}${Math.abs(s.saldo)||'·'}</td></tr>`).join('');
+  window.__st=st;renderUsage();renderSpese();
+}
+function readout(y){
+  const s=(window.__st||[]).find(z=>z.y==y); if(!s)return;
+  const parts=U.ttipo==='tutti'?TIPI.map(k=>`${PLUR[k]} <b>${s.by[k]}</b>`).join(' · '):'';
+  $('#readout').innerHTML=`<b>${s.y}</b> — totale <b>${s.tot}</b>${parts?' ('+parts+')':''}<br>entrati <b>${s.ent}</b> · usciti <b>${s.usc}</b> · saldo <b>${s.saldo>0?'+':''}${s.saldo}</b>${s.y===YEAR?' <span style="color:var(--tx2)">(anno in corso)</span>':''}`;
+}
+
+/* ---------- scheda ---------- */
+let cur=null, pendingFoto='';
+function opt(list,v){return list.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x||'—')}</option>`).join('')}
+function openSheet(id){
+  const it=id?S.items.find(i=>i.id===id):{id:null,tipo:U.tipo!=='tutti'?U.tipo:'Oggetto',nome:'',categoria:'',marca:'',importanza:'',stato:'posseduto',annoAcq:YEAR,dataAcq:today(),annoUscita:null,dataUscita:'',costo:'',ricavo:'',note:'',foto:'',candidato:false,editore:'',formato:'carta',letto:'da leggere',voto:0,annoLettura:null};
+  cur=JSON.parse(JSON.stringify(it));pendingFoto=cur.foto||'';
+  const isB=cur.tipo==='Libro', isNew=!id;
+  const cats=[...new Set(S.items.filter(i=>i.tipo===cur.tipo).map(i=>i.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it'));
+  $('#panel').innerHTML=`<h2><span>${isNew?'Nuovo elemento':'Scheda'}</span><button class="x" data-close>×</button></h2>
+  <div class="photo"><div class="pv" id="pv" style="${pendingFoto?`background-image:url(${pendingFoto})`:''}">${pendingFoto?'':'Nessuna foto'}</div>
+    <div><input type="file" id="f-foto" accept="image/*" style="width:200px"><button class="btn hide" id="rm-foto" style="margin-top:6px;padding:6px 10px">Togli foto</button></div></div>
+  <div class="usebox" id="usebox"></div>
+  <label>Tipo</label><select id="e-tipo">${opt(TIPI,cur.tipo)}</select>
+  <label>Nome</label><input type="text" id="e-nome" value="${esc(cur.nome)}">
+  <div class="row2"><div><label>Categoria</label><input type="text" id="e-cat" list="dl-cat" value="${esc(cur.categoria)}"><datalist id="dl-cat">${cats.map(c=>`<option>${esc(c)}`).join('')}</datalist></div>
+  <div><label id="l-marca">${isB?'Autore':'Marca'}</label><input type="text" id="e-marca" value="${esc(cur.marca)}"></div></div>
+  <div class="${isB?'hide':''}" id="w-imp"><label>Importanza</label><select id="e-imp">${opt(IMPS,cur.importanza)}</select></div>
+  <div class="${isB?'':'hide'}" id="w-book"><div class="row2"><div><label>Editore</label><input type="text" id="e-ed" value="${esc(cur.editore||'')}"></div><div><label>Formato</label><select id="e-fmt">${opt(['carta','kindle'],cur.formato)}</select></div></div>
+    <div class="row2"><div><label>Lettura</label><select id="e-letto">${opt(['da leggere','iniziato','letto'],cur.letto)}</select></div><div><label>Voto</label><div class="stars" id="stars">${[1,2,3,4,5].map(n=>`<button data-s="${n}" class="${cur.voto>=n?'on':''}">★</button>`).join('')}</div></div></div></div>
+  <div class="row2"><div><label>Stato</label><select id="e-stato">${opt(STATI,cur.stato)}</select></div><div><label>Anno acquisto</label><input type="number" id="e-ya" value="${cur.annoAcq||''}" inputmode="numeric"></div></div>
+  <div class="row2"><div><label>Data acquisto (facoltativa)</label><input type="date" id="e-da" value="${cur.dataAcq||''}"></div><div id="w-du" class="${cur.stato==='posseduto'?'hide':''}"><label>Data uscita</label><input type="date" id="e-du" value="${cur.dataUscita||''}"></div></div>
+  <div class="row2"><div><label>Costo €</label><input type="number" id="e-costo" value="${cur.costo??''}" inputmode="decimal"></div><div id="w-ric" class="${cur.stato==='venduto'?'':'hide'}"><label>Ricavo vendita €</label><input type="number" id="e-ric" value="${cur.ricavo??''}" inputmode="decimal"></div></div>
+  <label>Note</label><textarea id="e-note" rows="3">${esc(cur.note)}</textarea>
+  <div class="tog"><input type="checkbox" id="e-cand"${cur.candidato?' checked':''}><label for="e-cand" style="margin:0;font-size:14px;color:var(--tx)">Da lasciar andare</label></div>
+  <div class="btns"><button class="btn pri" id="e-save">Salva</button>${isNew?'':'<button class="btn dng" id="e-del">Elimina</button>'}</div>
+  <div id="e-confirm" class="note"></div>`;
+  if(pendingFoto)$('#rm-foto').classList.remove('hide');
+  renderUseBox();$('#sheet').classList.add('open');
+}
+function closeSheet(){$('#sheet').classList.remove('open');cur=null}
+function compress(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=720,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
+function commit(){
+  const v=id=>$(id).value;
+  const it=cur, isB=v('#e-tipo')==='Libro';
+  it.tipo=v('#e-tipo');it.nome=v('#e-nome').trim();if(!it.nome){$('#e-nome').focus();return}
+  it.categoria=v('#e-cat').trim();it.marca=v('#e-marca').trim();it.stato=v('#e-stato');
+  it.importanza=isB?'':v('#e-imp');
+  it.dataAcq=v('#e-da');it.annoAcq=it.dataAcq?+it.dataAcq.slice(0,4):(+v('#e-ya')||null);
+  if(it.stato==='posseduto'){it.dataUscita='';it.annoUscita=null}
+  else{it.dataUscita=v('#e-du')||it.dataUscita||today();it.annoUscita=+it.dataUscita.slice(0,4)}
+  it.costo=v('#e-costo')===''?null:+v('#e-costo');it.ricavo=it.stato==='venduto'&&v('#e-ric')!==''?+v('#e-ric'):null;
+  it.note=v('#e-note');it.candidato=$('#e-cand').checked&&it.stato==='posseduto';it.foto=pendingFoto;it.usi=it.usi||[];
+  if(isB){it.editore=v('#e-ed');it.formato=v('#e-fmt');it.letto=v('#e-letto');it.voto=cur.voto||0}
+  if(!it.id){it.id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);S.items.push(it)}
+  else S.items[S.items.findIndex(i=>i.id===it.id)]=it;
+  save();closeSheet();render();
+}
+
+/* ---------- dati: export / import ---------- */
+function toCSV(items){
+  const q=v=>{v=v==null?'':String(v);return /[",\n\r;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return COLS.map(q).join(',')+'\n'+items.map(i=>COLS.map(c=>q(c==='candidato'?(i[c]?1:0):c==='usi'?(i.usi||[]).join('|'):i[c])).join(',')).join('\n');
+}
+function parseCSV(t){
+  const rows=[];let r=[],f='',inq=false;t=t.replace(/^﻿/,'');
+  const first=t.split(/\r?\n/)[0],sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(inq){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else inq=false}else f+=c}
+    else if(c==='"')inq=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';if(r.length>1||r[0]!=='')rows.push(r);r=[]}else f+=c}
+  if(f!==''||r.length){r.push(f);rows.push(r)}
+  const h=rows.shift().map(x=>x.trim());
+  return rows.map(a=>{const o={};h.forEach((k,i)=>o[k]=a[i]);return o});
+}
+function normItem(o){
+  const n=v=>v===''||v==null||v==='null'?null:+v;
+  let tipo=String(o.tipo||'').toLowerCase();tipo=tipo.startsWith('vest')?'Vestito':tipo.startsWith('lib')?'Libro':'Oggetto';
+  const stato=STATI.includes(String(o.stato||'').toLowerCase())?String(o.stato).toLowerCase():'posseduto';
+  const dU=o.dataUscita||'';
+  const it={id:o.id||'',tipo,nome:String(o.nome||'').trim(),categoria:o.categoria||'',marca:o.marca||'',importanza:o.importanza||'',stato,
+    annoAcq:n(o.annoAcq)||(o.dataAcq?+String(o.dataAcq).slice(0,4):null),dataAcq:o.dataAcq||'',annoUscita:stato==='posseduto'?null:(n(o.annoUscita)||(dU?+dU.slice(0,4):null)),dataUscita:stato==='posseduto'?'':dU,
+    costo:n(o.costo),ricavo:n(o.ricavo),note:o.note||'',foto:o.foto||'',candidato:o.candidato===true||o.candidato==='1'||o.candidato==='true'};
+  if(tipo==='Libro'){it.editore=o.editore||'';it.formato=o.formato||'';it.letto=o.letto||'';it.voto=n(o.voto)||0;it.annoLettura=n(o.annoLettura)}
+  if(o.usi!==undefined)it.usi=[...new Set((Array.isArray(o.usi)?o.usi:String(o.usi||'').split(/[|\s]+/)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+  return it;
+}
+function doImport(txt){
+  let arr;
+  try{const j=JSON.parse(txt);arr=Array.isArray(j)?j:j.items}catch(e){try{arr=parseCSV(txt)}catch(e2){arr=null}}
+  if(!arr||!arr.length)return 'Nessun dato riconosciuto.';
+  let add=0,upd=0;
+  arr.map(normItem).filter(i=>i.nome).forEach(it=>{
+    const k=it.id?S.items.findIndex(x=>x.id===it.id):-1;
+    if(k>=0){if(!it.foto)it.foto=S.items[k].foto;if(it.usi===undefined)it.usi=S.items[k].usi||[];S.items[k]=it;upd++}
+    else{it.usi=it.usi||[];if(!it.id)it.id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.items.push(it);add++}
+  });
+  save();render();return `Importati: ${add} nuovi, ${upd} aggiornati.`;
+}
+function renderDati(){
+  const lb=S.meta.lastBackup;
+  const days=lb?Math.floor((Date.now()-new Date(lb))/864e5):null;
+  const old=days==null||days>30;
+  $('#bk-card').classList.toggle('warn',old);
+  $('#bk-msg').textContent=lb?`Ultima copia: ${new Date(lb).toLocaleDateString('it-IT')} (${days} giorni fa).`:'Nessuna copia fatta finora.';
+  try{if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(p=>{$('#bk-persist').textContent=p?'Spazio protetto dal browser: sì. Il backup resta comunque consigliato.':'Spazio protetto dal browser: non garantito. Il backup serve.'})}catch(e){}
+  if(mem)$('#bk-msg').textContent+=' Attenzione: in questo browser non riesco a salvare, i dati restano solo finché la pagina è aperta.';
+}
+const bkName=()=>'minimalismo-backup-'+today()+'.json';
+const bkBlob=()=>new Blob([JSON.stringify({version:1,exported:new Date().toISOString(),items:S.items})],{type:'application/json'});
+function markBackup(msg){S.meta.lastBackup=new Date().toISOString();save();renderDati();$('#bk-msg').textContent+=' '+msg}
+function saveFile(){
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(bkBlob());a.download=bkName();document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);markBackup('Salvataggio richiesto: controlla l\'app File, cartella Download.')}
+  catch(e){$('#bk-msg').textContent='Download non riuscito: prova Condividi o Copia JSON.'}
+}
+async function shareFile(){
+  try{const f=new File([bkBlob()],bkName(),{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup Minimalismo'});markBackup('Backup condiviso.')}
+    else $('#bk-msg').textContent='Qui la condivisione di file non è disponibile: usa Salva file.'}
+  catch(e){}
+}
+async function copy(txt,msg){
+  $('#ex-box').value=txt;
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){$('#ex-box').select()}
+  S.meta.lastBackup=new Date().toISOString();save();renderDati();
+  $('#bk-msg').textContent+=ok?' Copiato negli appunti.':' Copia non riuscita: seleziona il testo qui sotto.';
+}
+
+/* ---------- eventi ---------- */
+function show(v){U.view=v;$('#fab').classList.toggle('hide',v==='dati'||v==='info');['list','tot','dati','info'].forEach(k=>$('#v-'+k).classList.toggle('hide',k!==v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));render()}
+function render(){
+  if(U.view==='list')renderList();else if(U.view==='tot'){renderTot();$('#sub').textContent=`dal ${minYear()} · ${S.items.length} schede`}else if(U.view==='info'){$('#sub').textContent='come funziona e perché'}else{renderDati();$('#sub').textContent='backup e importazione'}
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,rect.hit');if(!t)return;
+  if(t.dataset.v)return show(t.dataset.v);
+  if(t.id==='fab')return openSheet(null);
+  if(t.dataset.t!==undefined){U.tipo=t.dataset.t;return render()}
+  if(t.dataset.tt!==undefined){U.ttipo=t.dataset.tt;return render()}
+  if(t.dataset.cand){U.cand=!U.cand;return render()}
+  if(t.classList.contains('imain'))return openSheet(t.dataset.id);
+  if(t.dataset.use)return toggleUse(t.dataset.use);
+  if(t.dataset.open)return openSheet(t.dataset.open);
+  if(t.id==='u-today')return sheetUse(true);
+  if(t.id==='u-undo')return sheetUse(false);
+  if(t.dataset.close!==undefined)return closeSheet();
+  if(t.classList.contains('hit'))return readout(t.dataset.y);
+  if(t.dataset.s){cur.voto=cur.voto===+t.dataset.s?0:+t.dataset.s;document.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',cur.voto>=+b.dataset.s));return}
+  if(t.id==='e-save')return commit();
+  if(t.id==='rm-foto'){pendingFoto='';$('#pv').style.backgroundImage='';$('#pv').textContent='Nessuna foto';t.classList.add('hide');return}
+  if(t.id==='e-del'){
+    $('#e-confirm').innerHTML=`Eliminare definitivamente "${esc(cur.nome)}"? Se l'hai venduto o donato, meglio cambiare lo stato: così resta nei totali storici. <div class="btns"><button class="btn dng" id="e-del2">Sì, elimina</button><button class="btn" data-close>Annulla</button></div>`;return}
+  if(t.id==='e-del2'){S.items=S.items.filter(i=>i.id!==cur.id);save();closeSheet();return render()}
+  if(t.id==='ex-file')return saveFile();
+  if(t.id==='ex-share')return shareFile();
+  if(t.id==='ex-json')return copy(JSON.stringify({version:1,exported:new Date().toISOString(),items:S.items}));
+  if(t.id==='ex-csv')return copy(toCSV(S.items.map(i=>({...i,foto:''}))));
+  if(t.id==='im-go'){$('#im-msg').textContent=doImport($('#im-box').value);return}
+  if(t.id==='reset'){$('#reset').outerHTML='<span class="note">Sicuro? Si perdono le modifiche fatte qui. </span><button class="btn dng" id="reset2">Sì, ripristina</button>';return}
+  if(t.id==='reset2'){S.items=JSON.parse(JSON.stringify(SEED));save();render();$('#reset2').outerHTML='<span class="note">Ripristinato.</span>'}
+});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+$('#q').addEventListener('input',e=>{U.q=e.target.value;renderList()});
+$('#f-stato').addEventListener('change',e=>{U.stato=e.target.value;renderList()});
+$('#f-cat').addEventListener('change',e=>{U.cat=e.target.value;renderList()});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='f-foto'&&t.files[0]){try{pendingFoto=await compress(t.files[0]);$('#pv').style.backgroundImage=`url(${pendingFoto})`;$('#pv').textContent='';$('#rm-foto').classList.remove('hide')}catch(err){}}
+  if(t.id==='im-file'&&t.files[0]){const r=new FileReader();r.onload=()=>{$('#im-box').value=r.result;$('#im-msg').textContent='File letto. Premi Importa.'};r.readAsText(t.files[0])}
+  if(t.id==='e-tipo'&&cur){cur.tipo=t.value;renderUseBox();const b=t.value==='Libro';$('#w-imp').classList.toggle('hide',b);$('#w-book').classList.toggle('hide',!b);$('#l-marca').textContent=b?'Autore':'Marca'}
+  if(t.id==='e-stato'){$('#w-du').classList.toggle('hide',t.value==='posseduto');$('#w-ric').classList.toggle('hide',t.value!=='venduto');if(t.value!=='posseduto'&&!$('#e-du').value)$('#e-du').value=today()}
+});
+
+(async()=>{
+  const v=await load();
+  if(v&&Array.isArray(v.items)){S=v;S.meta=S.meta||{lastBackup:null}}
+  else{S.items=JSON.parse(JSON.stringify(SEED));save()}
+  if(!SEED.length)$('#reset-card').classList.add('hide');
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  render();
+  try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+})();
+</script>
+</body>
+</html>
