@@ -150,6 +150,8 @@ textarea.mono{font:12px/1.4 var(--mono);height:120px}
     <div class="card"><h3>Come si usa ogni giorno</h3><ol>
       <li><b>Aggiungi</b> ogni cosa che entra col tasto +. Quando compri qualcosa registrala subito, con costo e data.</li>
       <li><b>Segna l'uso</b>: tocca +1 nell'elenco oppure “Usato oggi” nella scheda. Vale una volta al giorno e conta un giorno di utilizzo, non quante volte l'hai usato in quella giornata. Per i libri è “Letto oggi”. Se sbagli, annulla dalla scheda.</li>
+      <li><b>Uso quotidiano</b>: se a un elemento dai l'importanza “Daily use”, l'app aggiunge da sola +1 ogni giorno, dal giorno in cui l'hai impostata, e non devi più toccare +1. I giorni in cui non apri l'app vengono recuperati alla prima apertura. Un giorno di assenza (viaggio, malattia) conta lo stesso: se vuoi evitarlo, togli “Daily use” per quel periodo.</li>
+      <li><b>Ordine dell'elenco</b>: di default compaiono per primi gli elementi inseriti, modificati o usati più di recente. Con “A–Z” li ordini per nome.</li>
       <li><b>Quando esce</b>: non eliminare la scheda. Cambia lo stato in venduto, donato o buttato, con la data. Così resta nello storico e conta tra gli usciti. Elimina solo gli errori di inserimento.</li></ol></div>
     <div class="card"><h3>Come leggere le Statistiche</h3><ul>
       <li><b>Totale</b>: elementi posseduti al 31/12 di ogni anno. L'anno in corso (*) è aggiornato a oggi.</li>
@@ -207,8 +209,8 @@ const SEED=[];
 const TIPI=['Vestito','Oggetto','Libro'], PLUR={Vestito:'Vestiti',Oggetto:'Oggetti',Libro:'Libri'};
 const COL={Vestito:'var(--c-vestito)',Oggetto:'var(--c-oggetto)',Libro:'var(--c-libro)'};
 const STATI=['posseduto','venduto','donato','buttato'];
-const IMPS=['','Essential','Principale','Necessario','Secondario'];
-const COLS=['id','tipo','nome','categoria','marca','importanza','stato','annoAcq','dataAcq','annoUscita','dataUscita','costo','ricavo','note','candidato','editore','formato','letto','voto','annoLettura','usi'];
+const IMPS=['','Daily use','Essential','Principale','Necessario','Secondario'];
+const COLS=['id','tipo','nome','categoria','marca','importanza','stato','annoAcq','dataAcq','annoUscita','dataUscita','costo','ricavo','note','candidato','editore','formato','letto','voto','annoLettura','usi','mod','usiAuto','dailySince'];
 const NOW=new Date(), YEAR=NOW.getFullYear();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -231,30 +233,48 @@ async function persistNow(){
 function save(){persistNow()}
 
 /* ---------- stato UI ---------- */
-const U={view:'list',tipo:'tutti',stato:'posseduto',cat:'',q:'',cand:false,ttipo:'tutti',sel:null};
+const U={sort:'rec',view:'list',tipo:'tutti',stato:'posseduto',cat:'',q:'',cand:false,ttipo:'tutti',sel:null};
 const owned=(it,y)=>it.annoAcq&&it.annoAcq<=y&&(!it.annoUscita||it.annoUscita>y);
 const isOwnedNow=it=>it.stato==='posseduto';
 const byTipo=(t)=>S.items.filter(i=>t==='tutti'||i.tipo===t);
 const minYear=()=>Math.min(YEAR,...S.items.map(i=>i.annoAcq||YEAR));
 
 /* ---------- utilizzi (un giorno = una registrazione) ---------- */
-const usi=i=>i.usi||[];
+const usiRaw=i=>i.usi||[];
+const usi=i=>{const a=i.usi||[],b=i.usiAuto||[];return b.length?[...new Set([...a,...b])].sort():a};
+const isDaily=i=>i.importanza==='Daily use'&&i.stato==='posseduto';
 const usiY=(i,y)=>usi(i).filter(d=>d.startsWith(y+'-')).length;
 const UW=t=>t==='Libro'?{btn:'Letto oggi',done:'Letto oggi ✓',unit:'giorni di lettura'}:{btn:'Usato oggi',done:'Usato oggi ✓',unit:'giorni di utilizzo'};
+const recency=i=>Math.max(i.mod?(Date.parse(i.mod)||0):0,usiRaw(i).length?(Date.parse(usiRaw(i)[usiRaw(i).length-1]+'T00:00:00')||0):0);
 const fmtD=d=>d.split('-').reverse().join('/');
-function addUse(it){const d=today();it.usi=usi(it);if(!it.usi.includes(d)){it.usi.push(d);it.usi.sort();if(!S.meta.usageSince)S.meta.usageSince=d}}
+function addUse(it){const d=today();if(!usi(it).includes(d)){it.mod=new Date().toISOString();it.usi=usiRaw(it).concat(d).sort();if(!S.meta.usageSince)S.meta.usageSince=d}}
+/* uso quotidiano: +1 automatico al giorno per gli elementi con importanza "Daily use", recuperando anche i giorni senza app aperta */
+function applyDaily(){
+  let ch=false;const td=today();
+  S.items.forEach(it=>{
+    if(!isDaily(it))return;
+    if(!it.dailySince){it.dailySince=td;ch=true}
+    const lim=new Date();lim.setDate(lim.getDate()-400);const limS=ymd(lim);
+    const s=it.dailySince<limS?limS:it.dailySince;
+    const a=new Set(it.usiAuto||[]),before=a.size;
+    const [y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d,12);
+    for(let k=0;k<420;k++){const ds=ymd(dt);if(ds>td)break;a.add(ds);dt.setDate(dt.getDate()+1)}
+    if(a.size!==before){it.usiAuto=[...a].sort();ch=true;if(!S.meta.usageSince)S.meta.usageSince=td}
+  });
+  return ch;
+}
 function toggleUse(id){const it=S.items.find(i=>i.id===id);if(!it||it.stato!=='posseduto')return;addUse(it);save();render()}
 function sheetUse(on){
   const it=cur&&cur.id&&S.items.find(i=>i.id===cur.id);if(!it)return;
-  if(on)addUse(it);else{const d=today();it.usi=usi(it).filter(x=>x!==d)}
-  cur.usi=[...usi(it)];save();renderUseBox();render();
+  if(on)addUse(it);else{const d=today();it.usi=usiRaw(it).filter(x=>x!==d)}
+  cur.usi=[...usiRaw(it)];cur.usiAuto=[...(it.usiAuto||[])];save();renderUseBox();render();
 }
 function renderUseBox(){
   const b=$('#usebox');if(!b||!cur)return;
   if(!cur.id){b.innerHTML='<span class="note">Salva la scheda: poi potrai segnare gli utilizzi.</span>';return}
   const u=usi(cur),w=UW(cur.tipo),done=u.includes(today()),own=cur.stato==='posseduto';
   b.innerHTML=`<div class="lab">${w.unit}</div><div class="cnt">${u.length} in totale · ${usiY(cur,YEAR)} nel ${YEAR}</div><div class="note">Ultimo: ${u.length?fmtD(u[u.length-1]):'mai'}</div>`
-    +(own?(done?`<button class="btn" disabled style="color:var(--good)">${w.done}</button><button class="btn" id="u-undo">Annulla il segno di oggi</button>`:`<button class="btn pri" id="u-today">${w.btn}</button>`):'');
+    +(isDaily(cur)?'<div class="note">Uso quotidiano: +1 automatico ogni giorno'+(cur.dailySince?' dal '+fmtD(cur.dailySince):'')+'.</div>':own?(done?`<button class="btn" disabled style="color:var(--good)">${w.done}</button><button class="btn" id="u-undo">Annulla il segno di oggi</button>`:`<button class="btn pri" id="u-today">${w.btn}</button>`):'');
 }
 function renderUsage(){
   const t=U.ttipo, all=byTipo(t), own=all.filter(isOwnedNow);
@@ -296,17 +316,17 @@ function renderList(){
   if(U.cat&&!cats.includes(U.cat))U.cat='';
   $('#f-cat').innerHTML='<option value="">Tutte le categorie</option>'+cats.map(c=>`<option${c===U.cat?' selected':''}>${esc(c)}</option>`).join('');
   const nc=S.items.filter(i=>i.candidato&&i.stato==='posseduto').length;
-  $('#f-extra').innerHTML=chip('Da lasciar andare',nc,U.cand,'data-cand="1"');
+  $('#f-extra').innerHTML=chip('Da lasciar andare',nc,U.cand,'data-cand="1"')+'<span class="lab" style="align-self:center;padding:0 2px 0 10px">Ordine</span>'+chip('Recenti',null,U.sort==='rec','data-sort="rec"')+chip('A–Z',null,U.sort==='az','data-sort="az"');
   const q=U.q.trim().toLowerCase();
   const rows=base.filter(i=>(U.tipo==='tutti'||i.tipo===U.tipo)&&(!U.cat||i.categoria===U.cat)&&(!U.cand||i.candidato)&&(!q||[i.nome,i.marca,i.categoria,i.editore].join(' ').toLowerCase().includes(q)))
-    .sort((a,b)=>(b.candidato-a.candidato)||a.nome.localeCompare(b.nome,'it'));
+    .sort(U.sort==='az'?(a,b)=>a.nome.localeCompare(b.nome,'it'):(a,b)=>recency(b)-recency(a)||a.nome.localeCompare(b.nome,'it'));
   $('#list').innerHTML=rows.length?rows.slice(0,300).map(i=>{
     const th=i.foto?`style="background-image:url(${i.foto})"`:`style="color:${COL[i.tipo]}"`;
     const out=i.stato!=='posseduto';
     const nu=usi(i).length, done=usi(i).includes(today());
     return `<div class="item"><button class="imain" data-id="${i.id}"><div class="th" ${th}>${i.foto?'':esc(i.nome.charAt(0).toUpperCase())}</div>
       <div class="t"><div class="n">${esc(i.nome)}</div><div class="m">${esc([i.categoria,i.marca].filter(Boolean).join(' · '))}${i.annoAcq?' · '+i.annoAcq:''}${nu?' · '+nu+(i.tipo==='Libro'?' gg lettura':' usi'):''}</div></div>
-      ${i.candidato&&!out?'<span class="badge cand">da lasciare</span>':''}${out?`<span class="badge out">${i.stato}${i.annoUscita?' '+i.annoUscita:''}</span>`:''}</button>${out?'':`<button class="use${done?' done':''}" data-use="${i.id}"${done?' disabled':''} aria-label="${done?'Già segnato oggi':'Segna come usato oggi'}">${done?'✓':'+1'}</button>`}</div>`}).join('')
+      ${i.candidato&&!out?'<span class="badge cand">da lasciare</span>':''}${out?`<span class="badge out">${i.stato}${i.annoUscita?' '+i.annoUscita:''}</span>`:''}</button>${out?'':isDaily(i)?'<button class="use done" disabled aria-label="Conteggio automatico">auto</button>':`<button class="use${done?' done':''}" data-use="${i.id}"${done?' disabled':''} aria-label="${done?'Già segnato oggi':'Segna come usato oggi'}">${done?'✓':'+1'}</button>`}</div>`}).join('')
     +(rows.length>300?`<div class="empty">Mostrati i primi 300 di ${rows.length}. Affina la ricerca.</div>`:'')
     :(S.items.length?'<div class="empty">Nessun elemento con questi filtri.</div>':'<div class="empty">Archivio vuoto.<br>Vai su <b>Dati › Importa</b> per caricare un backup, oppure tocca + per iniziare.</div>');
   $('#sub').textContent=`${S.items.filter(isOwnedNow).length} posseduti · ${rows.length} mostrati`;
@@ -368,15 +388,14 @@ function openSheet(id){
   const it=id?S.items.find(i=>i.id===id):{id:null,tipo:U.tipo!=='tutti'?U.tipo:'Oggetto',nome:'',categoria:'',marca:'',importanza:'',stato:'posseduto',annoAcq:YEAR,dataAcq:today(),annoUscita:null,dataUscita:'',costo:'',ricavo:'',note:'',foto:'',candidato:false,editore:'',formato:'carta',letto:'da leggere',voto:0,annoLettura:null};
   cur=JSON.parse(JSON.stringify(it));pendingFoto=cur.foto||'';
   const isB=cur.tipo==='Libro', isNew=!id;
-  const cats=[...new Set(S.items.filter(i=>i.tipo===cur.tipo).map(i=>i.categoria).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it'));
   $('#panel').innerHTML=`<h2><span>${isNew?'Nuovo elemento':'Scheda'}</span><button class="x" data-close>×</button></h2>
   <div class="photo"><div class="pv" id="pv" style="${pendingFoto?`background-image:url(${pendingFoto})`:''}">${pendingFoto?'':'Nessuna foto'}</div>
     <div><input type="file" id="f-foto" accept="image/*" style="width:200px"><button class="btn hide" id="rm-foto" style="margin-top:6px;padding:6px 10px">Togli foto</button></div></div>
   <div class="usebox" id="usebox"></div>
   <label>Tipo</label><select id="e-tipo">${opt(TIPI,cur.tipo)}</select>
   <label>Nome</label><input type="text" id="e-nome" value="${esc(cur.nome)}">
-  <div class="row2"><div><label>Categoria</label><input type="text" id="e-cat" list="dl-cat" value="${esc(cur.categoria)}"><datalist id="dl-cat">${cats.map(c=>`<option>${esc(c)}`).join('')}</datalist></div>
-  <div><label id="l-marca">${isB?'Autore':'Marca'}</label><input type="text" id="e-marca" value="${esc(cur.marca)}"></div></div>
+  <div class="row2"><div><label>Categoria</label><select id="e-catsel"></select><input type="text" id="e-cat" class="hide" placeholder="Nome della nuova categoria" value="${esc(cur.categoria)}" style="margin-top:6px"></div>
+  <div><label id="l-marca">${isB?'Autore':'Marca'}</label><select id="e-marcasel"></select><input type="text" id="e-marca" class="hide" value="${esc(cur.marca)}" style="margin-top:6px"></div></div>
   <div class="${isB?'hide':''}" id="w-imp"><label>Importanza</label><select id="e-imp">${opt(IMPS,cur.importanza)}</select></div>
   <div class="${isB?'':'hide'}" id="w-book"><div class="row2"><div><label>Editore</label><input type="text" id="e-ed" value="${esc(cur.editore||'')}"></div><div><label>Formato</label><select id="e-fmt">${opt(['carta','kindle'],cur.formato)}</select></div></div>
     <div class="row2"><div><label>Lettura</label><select id="e-letto">${opt(['da leggere','iniziato','letto'],cur.letto)}</select></div><div><label>Voto</label><div class="stars" id="stars">${[1,2,3,4,5].map(n=>`<button data-s="${n}" class="${cur.voto>=n?'on':''}">★</button>`).join('')}</div></div></div></div>
@@ -388,7 +407,30 @@ function openSheet(id){
   <div class="btns"><button class="btn pri" id="e-save">Salva</button>${isNew?'':'<button class="btn dng" id="e-del">Elimina</button>'}</div>
   <div id="e-confirm" class="note"></div>`;
   if(pendingFoto)$('#rm-foto').classList.remove('hide');
-  renderUseBox();$('#sheet').classList.add('open');
+  buildCat(cur.categoria||'');buildMarca(cur.marca||'');renderUseBox();$('#sheet').classList.add('open');
+}
+function catMap(){const m={Vestito:new Set(),Oggetto:new Set(),Libro:new Set()};S.items.forEach(i=>{if(i.categoria&&m[i.tipo])m[i.tipo].add(i.categoria)});return m}
+function buildCat(val){
+  const sel=$('#e-catsel');if(!sel)return;
+  const m=catMap(),t=$('#e-tipo').value,order=[t,...TIPI.filter(x=>x!==t)];
+  const has=order.some(k=>m[k].has(val));
+  let h='<option value="">— nessuna —</option>';
+  if(val&&!has)h+=`<option value="${esc(val)}">${esc(val)}</option>`;
+  order.forEach(k=>{const a=[...m[k]].sort((x,y)=>x.localeCompare(y,'it'));if(a.length)h+=`<optgroup label="${PLUR[k]}">`+a.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'</optgroup>'});
+  sel.innerHTML=h+'<option value="__new__">＋ Nuova categoria…</option>';
+  sel.value=val||'';
+}
+function buildMarca(val){
+  const sel=$('#e-marcasel');if(!sel)return;
+  const isB=$('#e-tipo').value==='Libro',s=new Set();
+  S.items.forEach(i=>{if(i.marca&&((i.tipo==='Libro')===isB))s.add(i.marca)});
+  const a=[...s].sort((x,y)=>x.localeCompare(y,'it'));
+  let h='<option value="">— nessuna —</option>';
+  if(val&&!a.includes(val))h+=`<option value="${esc(val)}">${esc(val)}</option>`;
+  h+=a.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  sel.innerHTML=h+`<option value="__new__">＋ ${isB?'Nuovo autore':'Nuova marca'}…</option>`;
+  sel.value=val||'';
+  $('#e-marca').placeholder=isB?'Nome del nuovo autore':'Nome della nuova marca';
 }
 function closeSheet(){$('#sheet').classList.remove('open');cur=null}
 function compress(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=720,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
@@ -396,13 +438,15 @@ function commit(){
   const v=id=>$(id).value;
   const it=cur, isB=v('#e-tipo')==='Libro';
   it.tipo=v('#e-tipo');it.nome=v('#e-nome').trim();if(!it.nome){$('#e-nome').focus();return}
-  it.categoria=v('#e-cat').trim();it.marca=v('#e-marca').trim();it.stato=v('#e-stato');
+  it.categoria=v('#e-cat').trim();
+  if(it.categoria){const all=new Set(S.items.map(i=>i.categoria).filter(Boolean));const ex=[...all].find(c=>c.toLowerCase()===it.categoria.toLowerCase());if(ex)it.categoria=ex}it.marca=v('#e-marca').trim();
+  if(it.marca){const ex=S.items.filter(i=>(i.tipo==='Libro')===(it.tipo==='Libro')).map(i=>i.marca).filter(Boolean).find(c=>c.toLowerCase()===it.marca.toLowerCase());if(ex)it.marca=ex}it.stato=v('#e-stato');
   it.importanza=isB?'':v('#e-imp');
   it.dataAcq=v('#e-da');it.annoAcq=it.dataAcq?+it.dataAcq.slice(0,4):(+v('#e-ya')||null);
   if(it.stato==='posseduto'){it.dataUscita='';it.annoUscita=null}
   else{it.dataUscita=v('#e-du')||it.dataUscita||today();it.annoUscita=+it.dataUscita.slice(0,4)}
   it.costo=v('#e-costo')===''?null:+v('#e-costo');it.ricavo=it.stato==='venduto'&&v('#e-ric')!==''?+v('#e-ric'):null;
-  it.note=v('#e-note');it.candidato=$('#e-cand').checked&&it.stato==='posseduto';it.foto=pendingFoto;it.usi=it.usi||[];
+  it.note=v('#e-note');it.candidato=$('#e-cand').checked&&it.stato==='posseduto';it.foto=pendingFoto;it.usi=it.usi||[];it.usiAuto=it.usiAuto||[];if(it.importanza==='Daily use'&&it.stato==='posseduto'){if(!it.dailySince)it.dailySince=today()}else it.dailySince='';it.mod=new Date().toISOString();
   if(isB){it.editore=v('#e-ed');it.formato=v('#e-fmt');it.letto=v('#e-letto');it.voto=cur.voto||0}
   if(!it.id){it.id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);S.items.push(it)}
   else S.items[S.items.findIndex(i=>i.id===it.id)]=it;
@@ -412,7 +456,7 @@ function commit(){
 /* ---------- dati: export / import ---------- */
 function toCSV(items){
   const q=v=>{v=v==null?'':String(v);return /[",\n\r;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  return COLS.map(q).join(',')+'\n'+items.map(i=>COLS.map(c=>q(c==='candidato'?(i[c]?1:0):c==='usi'?(i.usi||[]).join('|'):i[c])).join(',')).join('\n');
+  return COLS.map(q).join(',')+'\n'+items.map(i=>COLS.map(c=>q(c==='candidato'?(i[c]?1:0):(c==='usi'||c==='usiAuto')?(i[c]||[]).join('|'):i[c])).join(',')).join('\n');
 }
 function parseCSV(t){
   const rows=[];let r=[],f='',inq=false;t=t.replace(/^﻿/,'');
@@ -433,6 +477,8 @@ function normItem(o){
     annoAcq:n(o.annoAcq)||(o.dataAcq?+String(o.dataAcq).slice(0,4):null),dataAcq:o.dataAcq||'',annoUscita:stato==='posseduto'?null:(n(o.annoUscita)||(dU?+dU.slice(0,4):null)),dataUscita:stato==='posseduto'?'':dU,
     costo:n(o.costo),ricavo:n(o.ricavo),note:o.note||'',foto:o.foto||'',candidato:o.candidato===true||o.candidato==='1'||o.candidato==='true'};
   if(tipo==='Libro'){it.editore=o.editore||'';it.formato=o.formato||'';it.letto=o.letto||'';it.voto=n(o.voto)||0;it.annoLettura=n(o.annoLettura)}
+  it.mod=o.mod||'';it.dailySince=o.dailySince||'';
+  if(o.usiAuto!==undefined)it.usiAuto=[...new Set((Array.isArray(o.usiAuto)?o.usiAuto:String(o.usiAuto||'').split(/[|\s]+/)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
   if(o.usi!==undefined)it.usi=[...new Set((Array.isArray(o.usi)?o.usi:String(o.usi||'').split(/[|\s]+/)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
   return it;
 }
@@ -443,8 +489,8 @@ function doImport(txt){
   let add=0,upd=0;
   arr.map(normItem).filter(i=>i.nome).forEach(it=>{
     const k=it.id?S.items.findIndex(x=>x.id===it.id):-1;
-    if(k>=0){if(!it.foto)it.foto=S.items[k].foto;if(it.usi===undefined)it.usi=S.items[k].usi||[];S.items[k]=it;upd++}
-    else{it.usi=it.usi||[];if(!it.id)it.id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.items.push(it);add++}
+    if(k>=0){if(!it.foto)it.foto=S.items[k].foto;if(it.usi===undefined)it.usi=S.items[k].usi||[];if(!it.mod)it.mod=S.items[k].mod||'';if(it.usiAuto===undefined)it.usiAuto=S.items[k].usiAuto||[];if(!it.dailySince)it.dailySince=S.items[k].dailySince||'';S.items[k]=it;upd++}
+    else{it.usi=it.usi||[];it.usiAuto=it.usiAuto||[];if(!it.id)it.id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.items.push(it);add++}
   });
   save();render();return `Importati: ${add} nuovi, ${upd} aggiornati.`;
 }
@@ -467,7 +513,7 @@ function saveFile(){
 }
 async function shareFile(){
   try{const f=new File([bkBlob()],bkName(),{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup Minimalismo'});markBackup('Backup condiviso.')}
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});markBackup('Backup condiviso.')}
     else $('#bk-msg').textContent='Qui la condivisione di file non è disponibile: usa Salva file.'}
   catch(e){}
 }
@@ -491,6 +537,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.t!==undefined){U.tipo=t.dataset.t;return render()}
   if(t.dataset.tt!==undefined){U.ttipo=t.dataset.tt;return render()}
   if(t.dataset.cand){U.cand=!U.cand;return render()}
+  if(t.dataset.sort){U.sort=t.dataset.sort;S.meta.sort=U.sort;save();return render()}
   if(t.classList.contains('imain'))return openSheet(t.dataset.id);
   if(t.dataset.use)return toggleUse(t.dataset.use);
   if(t.dataset.open)return openSheet(t.dataset.open);
@@ -520,7 +567,9 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='f-foto'&&t.files[0]){try{pendingFoto=await compress(t.files[0]);$('#pv').style.backgroundImage=`url(${pendingFoto})`;$('#pv').textContent='';$('#rm-foto').classList.remove('hide')}catch(err){}}
   if(t.id==='im-file'&&t.files[0]){const r=new FileReader();r.onload=()=>{$('#im-box').value=r.result;$('#im-msg').textContent='File letto. Premi Importa.'};r.readAsText(t.files[0])}
-  if(t.id==='e-tipo'&&cur){cur.tipo=t.value;renderUseBox();const b=t.value==='Libro';$('#w-imp').classList.toggle('hide',b);$('#w-book').classList.toggle('hide',!b);$('#l-marca').textContent=b?'Autore':'Marca'}
+  if(t.id==='e-marcasel'){const c=$('#e-marca');if(t.value==='__new__'){c.classList.remove('hide');c.value='';c.focus()}else{c.classList.add('hide');c.value=t.value}}
+  if(t.id==='e-catsel'){const c=$('#e-cat');if(t.value==='__new__'){c.classList.remove('hide');c.value='';c.focus()}else{c.classList.add('hide');c.value=t.value}}
+  if(t.id==='e-tipo'&&cur){cur.tipo=t.value;buildCat($('#e-cat').value.trim());buildMarca($('#e-marca').value.trim());renderUseBox();const b=t.value==='Libro';$('#w-imp').classList.toggle('hide',b);$('#w-book').classList.toggle('hide',!b);$('#l-marca').textContent=b?'Autore':'Marca'}
   if(t.id==='e-stato'){$('#w-du').classList.toggle('hide',t.value==='posseduto');$('#w-ric').classList.toggle('hide',t.value!=='venduto');if(t.value!=='posseduto'&&!$('#e-du').value)$('#e-du').value=today()}
 });
 
@@ -528,9 +577,12 @@ document.addEventListener('change',async e=>{
   const v=await load();
   if(v&&Array.isArray(v.items)){S=v;S.meta=S.meta||{lastBackup:null}}
   else{S.items=JSON.parse(JSON.stringify(SEED));save()}
+  U.sort=S.meta.sort||'rec';if(applyDaily())save();
   if(!SEED.length)$('#reset-card').classList.add('hide');
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   render();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&applyDaily()){save();render()}});
+  setInterval(()=>{if(applyDaily()){save();render()}},300000);
   try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 })();
 </script>
